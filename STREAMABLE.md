@@ -2,7 +2,7 @@
 
 ## Overview
 
-NimCP implements the **MCP Streamable HTTP** transport, the preferred transport method for Model Context Protocol servers as of the MCP specification update from 2024-11-05. This transport provides flexible communication between MCP clients and servers using standard HTTP protocols with optional Server-Sent Events (SSE) streaming.
+NimCP implements the **MCP Streamable HTTP** transport, the preferred transport method for Model Context Protocol servers as of the MCP **2025-06-18** specification. This transport provides flexible communication between MCP clients and servers using standard HTTP protocols with optional Server-Sent Events (SSE) streaming.
 
 ## Architecture
 
@@ -213,16 +213,23 @@ NimCP's implementation follows the **MCP 2025-06-18 specification** for streamab
    - `OPTIONS /` - CORS preflight handling
 3. **Content Negotiation**: Accept header-based response format selection
 4. **Session Headers**: `Mcp-Session-Id` header support
-5. **Error Handling**: Proper JSON-RPC 2.0 error responses
-6. **SSE Compliance**: Standard Server-Sent Events with proper event structure
+5. **Protocol Version Header**: `MCP-Protocol-Version` request header is validated on `POST /`. A present-but-unsupported version returns `400 Bad Request` listing the supported versions; an absent header is accepted and the server uses the version negotiated during `initialize` (the supported set is `2025-06-18` and `2024-11-05`).
+6. **Error Handling**: Proper JSON-RPC 2.0 error responses
+7. **SSE Compliance**: Standard Server-Sent Events with proper event structure
 
 ### Specification Adherence
 
+- **Protocol Version**: Negotiates `2025-06-18` (preferred) and `2024-11-05` on `initialize`
 - **UTF-8 Encoding**: All messages are UTF-8 encoded
 - **JSON-RPC 2.0**: Strict adherence to JSON-RPC 2.0 message format
 - **Stream Lifecycle**: SSE streams are closed after responses per specification
 - **Security Recommendations**: Origin validation and authentication support
 - **Error Codes**: Standard HTTP status codes and JSON-RPC error codes
+
+> Not implemented (see the README "Spec coverage & limitations" table): structured tool
+> output (`structuredContent`), tool result `isError`, elicitation, OAuth resource-server
+> auth, `_meta`/`title` propagation, and protocol version `2025-03-26`. JSON-RPC batching is
+> not accepted, consistent with its removal in 2025-06-18.
 
 ## Usage Examples
 

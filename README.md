@@ -10,7 +10,7 @@
 ## Features
 
 - **Macro-driven API** - Define servers, tools, resources, and prompts with simple, declarative syntax
-- **Full MCP 2024-11-05 Support** - Complete implementation of MCP specification with JSON-RPC 2.0
+- **MCP 2025-06-18 support** - Defaults to the current spec and negotiates back-compat with 2024-11-05 clients (JSON-RPC 2.0). See [Supported MCP versions](#supported-mcp-versions--transports) and [Spec coverage & limitations](#spec-coverage--limitations).
 - **Multiple Transports** - Supports stdio, SSE, HTTP, and WebSocket transports
 - **Enhanced Type System** - Support for objects, unions, enums, optional types, and arrays
 - **Automatic Schema Generation** - JSON schemas generated from Nim type signatures
@@ -23,6 +23,35 @@
 - **High Performance** - Mummy based HTTP and WebSockets implementation
 - **Concurrent Processing** - Uses the new taskpools library for stdio transport
 - **Minimal Dependencies** - Uses only essential, well-maintained packages
+
+## Supported MCP versions & transports
+
+- **Preferred protocol version:** `2025-06-18` (returned by default and when a client requests an unknown version).
+- **Also negotiated:** `2024-11-05`. On `initialize`, the server echoes the client's requested version when it is supported, otherwise it responds with the preferred version. It does not error on an unknown or missing version.
+- **Transports:** stdio, HTTP (streamable), WebSocket, and SSE (deprecated — see [TRANSPORTS.md](TRANSPORTS.md)).
+- **HTTP protocol-version header:** the streamable HTTP transport validates the `MCP-Protocol-Version` request header. A present-but-unsupported version returns `400 Bad Request`; an absent header is accepted and the server uses the version negotiated during `initialize`.
+
+## Spec coverage & limitations
+
+Coverage of MCP `2025-06-18` features. Items marked *Not implemented* are deliberately out of scope.
+
+| 2025-06-18 feature | Status | Notes |
+| --- | --- | --- |
+| `initialize` version negotiation | Implemented | echoes a supported requested version, else falls back to the preferred version |
+| `tools/list`, `tools/call` | Implemented | |
+| Tool `outputSchema` declaration | Implemented | extracted from a `## returns: { ... }` doc-comment block |
+| Tool structured output (`structuredContent` in results) | Not implemented | `McpToolResult` carries only `content` |
+| Tool result `isError` flag | Not implemented | errors surface as JSON-RPC errors, not a result flag |
+| `resources/list`, `resources/read` | Implemented | |
+| `resources/templates/list` | Implemented | enumerates registered URI templates |
+| `prompts/list`, `prompts/get` | Implemented | |
+| `MCP-Protocol-Version` HTTP header | Implemented (lenient) | rejects present-but-unsupported with `400`; absent uses the negotiated version |
+| Streamable HTTP transport | Implemented | single endpoint, Accept-based JSON/SSE mode selection |
+| JSON-RPC batching | Not accepted | consistent with 2025-06-18, which removed batching |
+| Protocol version `2025-03-26` | Not supported | only `2025-06-18` and `2024-11-05` are negotiated; a client explicitly sending `2025-03-26` over HTTP receives `400` |
+| Elicitation | Not implemented | out of scope |
+| OAuth / resource-server auth | Not implemented | only bearer-token auth is provided |
+| `_meta` / `title` field propagation | Not implemented | tools/resources/prompts do not surface these fields |
 
 ## Quick Start
 

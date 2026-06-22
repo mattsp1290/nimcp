@@ -123,11 +123,20 @@ proc cleanCapabilities*(caps: McpCapabilities): JsonNode =
 
   return result
 
+proc negotiateProtocolVersion*(requested: string): string =
+  ## Return the version to advertise in the initialize response.
+  ## Echo the client's requested version when supported; otherwise the preferred version.
+  for v in MCP_SUPPORTED_PROTOCOL_VERSIONS:
+    if v == requested:
+      return v
+  MCP_PROTOCOL_VERSION
+
 # MCP-specific message handling using object variants
-proc createInitializeResponse*(serverInfo: McpServerInfo, capabilities: McpCapabilities): McpResponse =
+proc createInitializeResponse*(serverInfo: McpServerInfo, capabilities: McpCapabilities,
+                               protocolVersion: string = MCP_PROTOCOL_VERSION): McpResponse =
   McpResponse(
     kind: mrInitialize,
-    protocolVersion: MCP_PROTOCOL_VERSION,
+    protocolVersion: protocolVersion,
     serverInfo: serverInfo,
     capabilities: capabilities
   )
@@ -175,9 +184,10 @@ proc createErrorResponse*(error: McpStructuredError): McpResponse =
   )
 
 # Legacy JSON response functions for backward compatibility
-proc createInitializeResponseJson*(serverInfo: McpServerInfo, capabilities: McpCapabilities): JsonNode =
+proc createInitializeResponseJson*(serverInfo: McpServerInfo, capabilities: McpCapabilities,
+                                   protocolVersion: string = MCP_PROTOCOL_VERSION): JsonNode =
   %*{
-    "protocolVersion": MCP_PROTOCOL_VERSION,
+    "protocolVersion": protocolVersion,
     "serverInfo": serverInfo,
     "capabilities": cleanCapabilities(capabilities)
   }

@@ -22,6 +22,7 @@ type
     pathMappings*: Table[string, MountPoint]
     logger*: Logger
     initialized*: bool
+    negotiatedProtocolVersion*: string  # version agreed during initialize
 
   ServerNamespace* = object
     ## Namespace configuration for mounted servers
@@ -45,6 +46,7 @@ proc newComposedServer*(name: string, version: string): ComposedServer =
   result.name = name
   result.version = version
   result.initialized = false
+  result.negotiatedProtocolVersion = MCP_PROTOCOL_VERSION
   result.mountPoints = @[]
   result.pathMappings = initTable[string, MountPoint]()
 
@@ -361,15 +363,20 @@ proc handleRequest*(composed: ComposedServer, request: JsonRpcRequest): JsonRpcR
             raise newException(ValueError, "Failed to initialize mounted server: " & mountPoint.path)
       
       # Return standard initialize response with aggregated capabilities
+      let requested = getStringField(request.params.get(newJObject()), "protocolVersion", MCP_PROTOCOL_VERSION)
+      composed.negotiatedProtocolVersion = negotiateProtocolVersion(requested)
       let serverInfo = McpServerInfo(name: composed.name, version: composed.version)
       let capabilities = composed.buildCapabilities()
-      createInitializeResponseJson(serverInfo, capabilities)
+      createInitializeResponseJson(serverInfo, capabilities, composed.negotiatedProtocolVersion)
     of "tools/list":
       composed.handleToolsList()
     of "tools/call":
       composed.handleToolsCall(request.params.get(newJObject()), requestCtx)
     of "resources/list":
       composed.handleResourcesList()
+    of "resources/templates/list":
+      # ComposedServer has no template registry of its own; return empty for parity.
+      %*{"resourceTemplates": newJArray()}
     of "resources/read":
       composed.handleResourcesRead(request.params.get(newJObject()), requestCtx)
     of "prompts/list":
@@ -415,15 +422,20 @@ proc handleRequest*(composed: ComposedServer, transport: McpTransport, request: 
             raise newException(ValueError, "Failed to initialize mounted server: " & mountPoint.path)
       
       # Return standard initialize response with aggregated capabilities
+      let requested = getStringField(request.params.get(newJObject()), "protocolVersion", MCP_PROTOCOL_VERSION)
+      composed.negotiatedProtocolVersion = negotiateProtocolVersion(requested)
       let serverInfo = McpServerInfo(name: composed.name, version: composed.version)
       let capabilities = composed.buildCapabilities()
-      createInitializeResponseJson(serverInfo, capabilities)
+      createInitializeResponseJson(serverInfo, capabilities, composed.negotiatedProtocolVersion)
     of "tools/list":
       composed.handleToolsList()
     of "tools/call":
       composed.handleToolsCall(request.params.get(newJObject()), requestCtx)
     of "resources/list":
       composed.handleResourcesList()
+    of "resources/templates/list":
+      # ComposedServer has no template registry of its own; return empty for parity.
+      %*{"resourceTemplates": newJArray()}
     of "resources/read":
       composed.handleResourcesRead(request.params.get(newJObject()), requestCtx)
     of "prompts/list":

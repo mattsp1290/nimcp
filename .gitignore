@@ -28,3 +28,8 @@ testresults
 # OS files
 .DS_Store
 Thumbs.db
+# nimble setup output (regenerated from nimble.lock by `nimble setup`)
+nimble.develop
+nimble.paths
+nimbledeps
+config.nims

@@ -4,7 +4,11 @@ import json, tables, options, times
 
 # Constants
 const
-  MCP_PROTOCOL_VERSION* = "2024-11-05"  ## Current MCP protocol version
+  ## MCP protocol versions this server understands, newest first.
+  ## The server negotiates the client's requested version against this set.
+  MCP_SUPPORTED_PROTOCOL_VERSIONS* = ["2025-06-18", "2024-11-05"]
+  ## Preferred/default version, returned when the client's request is unknown or absent.
+  MCP_PROTOCOL_VERSION* = "2025-06-18"  ## Current (preferred) MCP protocol version
 
 type
   # JSON-RPC 2.0 base types
@@ -504,6 +508,14 @@ proc `%`*(resource: McpResourceContents): JsonNode {.gcsafe.} =
   }
   if resource.mimeType.isSome:
     result["mimeType"] = %resource.mimeType.get
+
+# Custom JSON serialization for McpResourceTemplate (omit absent optionals)
+proc `%`*(t: McpResourceTemplate): JsonNode {.gcsafe.} =
+  result = %*{"uriTemplate": t.uriTemplate, "name": t.name}
+  if t.description.isSome:
+    result["description"] = %t.description.get
+  if t.mimeType.isSome:
+    result["mimeType"] = %t.mimeType.get
 
 proc fromJsonNode*(node: JsonNode): JsonSchemaRef =
   ## Convert JsonNode to JsonSchema for type safety
