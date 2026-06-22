@@ -57,7 +57,7 @@ test_http_calculator() {
     
     init_response=$(curl -s -X POST http://localhost:8080 \
         -H "Content-Type: application/json" \
-        -d '{"jsonrpc":"2.0","method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}}},"id":1}')
+        -d '{"jsonrpc":"2.0","method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}}},"id":1}')
     
     if echo "$init_response" | grep -q '"result"' && echo "$init_response" | grep -q '"serverInfo"'; then
         print_status "PASS" "Initialize request successful"
@@ -160,7 +160,7 @@ test_stdin_calculator() {
     STDIN_TESTS_TOTAL=$((STDIN_TESTS_TOTAL + 1))
     
     # Use a very short timeout and capture what we can before segfault
-    init_response=$(timeout 2s bash -c 'echo '\''{"jsonrpc":"2.0","method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}}},"id":1}'\'' | ./examples/calculator_server' 2>/dev/null || true)
+    init_response=$(timeout 2s bash -c 'echo '\''{"jsonrpc":"2.0","method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}}},"id":1}'\'' | ./examples/calculator_server' 2>/dev/null || true)
     
     if echo "$init_response" | grep -q '"result"' && echo "$init_response" | grep -q '"serverInfo"'; then
         print_status "PASS" "Initialize request successful (before segfault)"

@@ -4,7 +4,7 @@
 ## implementing the modern MCP HTTP transport specification. It supports both traditional JSON responses
 ## and Server-Sent Events (SSE) streaming based on client capabilities, built on top of the Mummy web framework.
 ##
-## This is the **preferred transport** for MCP servers as of the MCP specification update in 2024-11-05,
+## This is the **preferred transport** for MCP servers as of the MCP 2025-06-18 specification,
 ## replacing the deprecated SSE transport while maintaining backwards compatibility.
 ##
 ## Key Features:
@@ -258,6 +258,28 @@ proc getSessionId(request: Request): string =
   echo "No session ID header found"
   return ""
 
+proc extractProtocolVersion(request: Request): string =
+  ## Return the MCP-Protocol-Version request header, or "" when absent.
+  if "MCP-Protocol-Version" in request.headers:
+    request.headers["MCP-Protocol-Version"]
+  else:
+    ""
+
+proc protocolVersionError*(pv: string): Option[JsonNode] =
+  ## JSON-RPC 400 error body when pv is a present-but-unsupported version, else none.
+  ## Absent (empty) versions are lenient: the server uses the initialize-negotiated version.
+  if pv.len > 0 and pv notin MCP_SUPPORTED_PROTOCOL_VERSIONS:
+    return some(%*{
+      "jsonrpc": "2.0",
+      "id": newJNull(),
+      "error": {
+        "code": InvalidRequest,
+        "message": "Unsupported MCP-Protocol-Version: " & pv,
+        "data": {"supported": %(@MCP_SUPPORTED_PROTOCOL_VERSIONS)}
+      }
+    })
+  none(JsonNode)
+
 proc validateAuthentication(transport: MummyTransport, request: Request): tuple[valid: bool, errorCode: int, errorMsg: string] =
   ## Validate authentication using shared auth module
   return transport.base.validateAuthentication(request)
@@ -463,6 +485,13 @@ proc handleMcpRequest(transport: MummyTransport, server: McpServer, request: Req
         request.respond(200, headers, $info)
       
     of "POST":
+      # Validate MCP-Protocol-Version header (2025-06-18 streamable HTTP): reject a
+      # present-but-unsupported version; absent is lenient (uses negotiated version).
+      let pvError = protocolVersionError(extractProtocolVersion(request))
+      if pvError.isSome:
+        headers["Content-Type"] = "application/json"
+        request.respond(400, headers, $pvError.get)
+        return
       try:
         if request.body.len == 0:
           headers["Content-Type"] = "application/json"

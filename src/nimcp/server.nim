@@ -31,6 +31,7 @@ type
     resourceTemplates*: ResourceTemplateRegistry
     middleware*: seq[McpMiddleware]
     initialized*: bool
+    negotiatedProtocolVersion*: string  # version agreed during initialize
     requestTimeout*: int  # milliseconds
     enableContextLogging*: bool
     logger*: Logger
@@ -50,6 +51,7 @@ proc newMcpServer*(name: string, version: string): McpServer =
   result.serverInfo = McpServerInfo(name: name, version: version)
   result.capabilities = McpCapabilities()
   result.initialized = false
+  result.negotiatedProtocolVersion = MCP_PROTOCOL_VERSION
   result.requestTimeout = 30000  # 30 seconds default
   result.enableContextLogging = false
   result.middleware = @[]
@@ -390,8 +392,11 @@ proc getServerStats*(server: McpServer): Table[string, JsonNode] =
 
 # Core message handlers (same logic as original server)
 proc handleInitialize*(server: McpServer, params: JsonNode): JsonNode {.gcsafe.} =
+  let requested = getStringField(params, "protocolVersion", MCP_PROTOCOL_VERSION)
+  server.negotiatedProtocolVersion = negotiateProtocolVersion(requested)
   server.initialized = true
-  return createInitializeResponseJson(server.serverInfo, server.capabilities)
+  return createInitializeResponseJson(
+    server.serverInfo, server.capabilities, server.negotiatedProtocolVersion)
 
 proc handleToolsList*(server: McpServer): JsonNode {.gcsafe.} =
   var tools: seq[McpTool] = @[]
@@ -484,6 +489,12 @@ proc handleResourcesList*(server: McpServer): JsonNode {.gcsafe.} =
     for resource in server.resources.values:
       resources.add(resource)
   return createResourcesListResponseJson(resources)
+
+proc handleResourcesTemplatesList*(server: McpServer): JsonNode {.gcsafe.} =
+  ## List registered resource templates (MCP `resources/templates/list`).
+  ## Registration is lockless, so this matches that convention and takes no lock.
+  let templates = server.resourceTemplates.listTemplates()
+  return %*{"resourceTemplates": templates}
 
 proc handleResourcesRead*(server: McpServer, params: JsonNode, ctx: McpRequestContext = nil): JsonNode {.gcsafe.} =
   let uri = requireStringField(params, "uri")
@@ -728,6 +739,8 @@ proc handleRequest*(server: McpServer, request: JsonRpcRequest): JsonRpcResponse
         server.handleToolsCall(processedRequest.params.get(newJObject()), ctx)
       of "resources/list":
         server.handleResourcesList()
+      of "resources/templates/list":
+        server.handleResourcesTemplatesList()
       of "resources/read":
         server.handleResourcesRead(processedRequest.params.get(newJObject()), ctx)
       of "prompts/list":
@@ -804,6 +817,8 @@ proc handleRequest*(server: McpServer, transport: McpTransport, request: JsonRpc
         server.handleToolsCall(processedRequest.params.get(newJObject()), ctx)
       of "resources/list":
         server.handleResourcesList()
+      of "resources/templates/list":
+        server.handleResourcesTemplatesList()
       of "resources/read":
         server.handleResourcesRead(processedRequest.params.get(newJObject()), ctx)
       of "prompts/list":

@@ -7,7 +7,7 @@ srcDir        = "src"
 
 # Dependencies
 requires "nim >= 2.2.4"
-requires "https://github.com/gokr/mummyx"
+requires "https://github.com/gokr/mummyx#32f0ef9"
 requires "taskpools"
 
 import strformat, os, strutils
@@ -18,9 +18,12 @@ task docs, "Generate documentation":
 
 task test, "Run all tests":
   exec "nimble install -d"
+  exec "nimble setup"  # regenerate nimble.paths from nimble.lock (pins mummyx; excludes shadowing upstream mummy)
   exec "testament --colors:on pattern 'tests/test_*.nim'"
 
 task examples, "Check that all examples compile":
+  exec "nimble install -d"
+  exec "nimble setup"  # regenerate nimble.paths from nimble.lock (pins mummyx)
   echo "🔧 Checking all examples compile properly..."
   
   var failed: seq[string] = @[]

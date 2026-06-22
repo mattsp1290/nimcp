@@ -4,8 +4,8 @@
 ## It implements bidirectional communication using SSE for server-to-client messaging and HTTP POST for client-to-server
 ## requests, built on top of the Mummy web framework.
 ##
-## **DEPRECATION NOTICE**: SSE transport is deprecated in the MCP specification as of 2024-11-05.
-## The preferred transport is now Streamable HTTP (see [`mummy_transport.nim`](mummy_transport.nim:1)).
+## **DEPRECATION NOTICE**: SSE transport is deprecated; the MCP 2025-06-18 specification's
+## preferred transport is now Streamable HTTP (see [`mummy_transport.nim`](mummy_transport.nim:1)).
 ## This transport is maintained for backwards compatibility with existing clients.
 ##
 ## Key Features:

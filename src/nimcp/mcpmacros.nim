@@ -75,31 +75,27 @@ proc extractOutputSchema(procNode: NimNode): Option[JsonNode] =
   if body.kind == nnkStmtList and body.len > 0:
     for stmt in body:
       if stmt.kind == nnkCommentStmt:
-        let docText = stmt.strVal.strip()
-        let lines = docText.splitLines()
+        # Nim's nnkCommentStmt.strVal strips the leading `## `, so lines arrive as
+        # `returns: {`, `"type": "object"`, ... (no `##` prefix).
+        let lines = stmt.strVal.splitLines()
         var inReturnsBlock = false
         var jsonLines: seq[string] = @[]
 
         for line in lines:
           let trimmed = line.strip()
-          # Check for returns: marker
-          if trimmed.startsWith("## returns:") or trimmed.startsWith("## Returns:"):
-            inReturnsBlock = true
-            # Extract everything after "returns:"
-            let marker = if trimmed.startsWith("## returns:"): "## returns:" else: "## Returns:"
-            let afterMarker = trimmed[marker.len..^1].strip()
-            # Look for opening { to start JSON
-            let bracePos = afterMarker.find('{')
-            if bracePos >= 0:
-              jsonLines.add(afterMarker[bracePos..^1])
-          elif inReturnsBlock and trimmed.startsWith("##"):
-            # Continuation line - add the content after ##
-            let content = trimmed[2..^1].strip()
-            if content.len > 0:
-              jsonLines.add(content)
-          elif inReturnsBlock:
-            # We've reached the end of the returns block
-            break
+          if not inReturnsBlock:
+            # Check for the returns: marker (case-insensitive)
+            if trimmed.len >= 8 and trimmed[0..7].toLowerAscii() == "returns:":
+              inReturnsBlock = true
+              let afterMarker = trimmed[8..^1].strip()
+              # Look for opening { to start JSON
+              let bracePos = afterMarker.find('{')
+              if bracePos >= 0:
+                jsonLines.add(afterMarker[bracePos..^1])
+          else:
+            # Continuation lines - collect the JSON body to the end of the comment
+            if trimmed.len > 0:
+              jsonLines.add(trimmed)
 
         # Parse the collected JSON if we found any
         if jsonLines.len > 0:
